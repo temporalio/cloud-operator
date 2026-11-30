@@ -47,7 +47,8 @@ func (r *Reconciler) ResourceLatest(
 	}
 
 	var tcloudGroup *tcloudidentityv1.UserGroup
-	if latest.PreviouslyReconciled() {
+	switch {
+	case latest.PreviouslyReconciled():
 		var resp *tcloudservicev1.GetUserGroupResponse
 		resp, err = tcc.GetUserGroup(ctx, &tcloudservicev1.GetUserGroupRequest{
 			GroupId: latest.ResourceID(),
@@ -59,6 +60,23 @@ func (r *Reconciler) ResourceLatest(
 			err = nil
 		} else if err != nil {
 			return latest, fmt.Errorf("failed getting tcloud user group: %w", err)
+		}
+		tcloudGroup = resp.GetGroup()
+	case latest.AdoptionPolicy() == cloudcommon.AdoptionPolicyAdopt:
+		resourceID := latest.ResourceID()
+		var resp *tcloudservicev1.GetUserGroupResponse
+		resp, err = tcc.GetUserGroup(ctx, &tcloudservicev1.GetUserGroupRequest{
+			GroupId: resourceID,
+		})
+		// The operator didn't create this user group, so NotFound means
+		// there's nothing to adopt. Without an error the controller would see
+		// no difference from the annotations-only CR and report success.
+		if status.Code(err) == codes.NotFound {
+			err = fmt.Errorf("no tcloud user group with ID %q to adopt", resourceID)
+			return latest, err
+		}
+		if err != nil {
+			return latest, fmt.Errorf("failed getting tcloud user group %q to adopt: %w", resourceID, err)
 		}
 		tcloudGroup = resp.GetGroup()
 	}

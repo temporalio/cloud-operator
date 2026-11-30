@@ -22,8 +22,10 @@ type UserGroup struct {
 	metav1.ObjectMeta `json:"metadata,omitempty"`
 
 	// Spec defines the desired state of the User Group.
-	// +required
-	Spec UserGroupSpec `json:"spec"`
+	// A CR that adopts an existing User Group can leave it out, and adopting
+	// fills it in from Temporal Cloud.
+	// +optional
+	Spec UserGroupSpec `json:"spec,omitzero"`
 	// Status describes the current status of the User Group.
 	// +optional
 	Status UserGroupStatus `json:"status,omitempty"`

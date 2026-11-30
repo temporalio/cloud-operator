@@ -98,6 +98,19 @@ func newUserGroup() *tcloudv1alpha1.UserGroup {
 	return g
 }
 
+// newAdoptUserGroup returns a UserGroup CR that adopts the Temporal Cloud user
+// group groupID.
+func newAdoptUserGroup() *tcloudv1alpha1.UserGroup {
+	g := &tcloudv1alpha1.UserGroup{}
+	g.Namespace = kubeNamespace
+	g.Name = groupName
+	g.Annotations = map[string]string{
+		cloudcommon.AnnotationKeyAdoptionPolicy: string(cloudcommon.AdoptionPolicyAdopt),
+		cloudcommon.AnnotationKeyResourceID:     groupID,
+	}
+	return g
+}
+
 // linkedUserGroup returns the oncall UserGroup CR linked to groupID, with the
 // supplied state and async operation in its status.
 func linkedUserGroup(state cloudcommon.ResourceState, opID string) *tcloudv1alpha1.UserGroup {
