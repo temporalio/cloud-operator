@@ -46,7 +46,8 @@ func (r *Reconciler) ResourceLatest(
 	}
 
 	var tcloudUser *tcloudidentityv1.User
-	if latest.PreviouslyReconciled() {
+	switch {
+	case latest.PreviouslyReconciled():
 		var resp *tcloudservicev1.GetUserResponse
 		resp, err = tcc.GetUser(ctx, &tcloudservicev1.GetUserRequest{
 			UserId: latest.ResourceID(),
@@ -58,6 +59,23 @@ func (r *Reconciler) ResourceLatest(
 			err = nil
 		} else if err != nil {
 			return latest, fmt.Errorf("failed getting tcloud user: %w", err)
+		}
+		tcloudUser = resp.GetUser()
+	case latest.AdoptionPolicy() == cloudcommon.AdoptionPolicyAdopt:
+		resourceID := latest.ResourceID()
+		var resp *tcloudservicev1.GetUserResponse
+		resp, err = tcc.GetUser(ctx, &tcloudservicev1.GetUserRequest{
+			UserId: resourceID,
+		})
+		// The operator didn't create this user, so NotFound means there's
+		// nothing to adopt. Without an error the controller would see no
+		// difference from the annotations-only CR and report success.
+		if status.Code(err) == codes.NotFound {
+			err = fmt.Errorf("no tcloud user with ID %q to adopt", resourceID)
+			return latest, err
+		}
+		if err != nil {
+			return latest, fmt.Errorf("failed getting tcloud user %q to adopt: %w", resourceID, err)
 		}
 		tcloudUser = resp.GetUser()
 	}

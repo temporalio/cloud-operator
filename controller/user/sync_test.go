@@ -18,6 +18,7 @@ import (
 	tcloudv1alpha1 "github.com/temporalio/cloud-operator/api/cloud/v1alpha1"
 	"github.com/temporalio/cloud-operator/controller/user"
 	fakeserver "github.com/temporalio/cloud-operator/pkg/testutil/temporal/cloud/fake/server"
+	"github.com/temporalio/cloud-operator/pkg/types"
 )
 
 const createOpID = "op-create"
@@ -304,4 +305,119 @@ func TestReconciler_ResourceSync_Update(t *testing.T) {
 		require.ErrorContains(t, err, `tcloud user "user-1" is an account Owner`)
 		require.Nil(t, updated.Load())
 	})
+}
+
+func TestReconciler_ResourceSync_Adopt(t *testing.T) {
+	adoptDesired := newAdoptUser()
+
+	// found is latest for the active user to adopt.
+	found := adoptDesired.DeepCopy()
+	found.Spec = tcloudv1alpha1.UserSpec{}.FromProto(cloudSpec())
+	found.Status.Resource = cloudcommon.ResourceStatus{
+		ID: userID, Version: "rv-1", State: cloudcommon.ResourceStateActive,
+	}
+
+	// linked is desired for an adoption that saved the ID but not adopted-on.
+	linked := adoptDesired.DeepCopy()
+	linked.Status.Resource.ID = userID
+
+	adopted := linked.DeepCopy()
+	adopted.Annotations[cloudcommon.AnnotationKeyAdoptedOn] = "2026-11-03T12:00:00Z"
+
+	// gone is latest for a user deleted outside of the operator.
+	gone := adoptDesired.DeepCopy()
+
+	// adoptedFound is both desired and latest once adoption has saved the
+	// spec from Temporal Cloud into the CR.
+	adoptedFound := found.DeepCopy()
+	adoptedFound.Annotations[cloudcommon.AnnotationKeyAdoptedOn] = "2026-11-03T12:00:00Z"
+
+	owner := found.DeepCopy()
+	owner.Spec.Access = tcloudv1alpha1.AccountScopedAccess{
+		AccountAccess: &tcloudv1alpha1.AccountAccess{Role: tcloudv1alpha1.AccountRoleOwner},
+	}
+
+	otherEmail := adoptDesired.DeepCopy()
+	otherEmail.Spec.Email = "bob@example.com"
+
+	// Empty exp fields mean no error message to match, no ID saved and an
+	// empty spec. No case sets a CreateUser or UpdateUser handler, so a create
+	// or update would fail with kindOther.
+	cases := []struct {
+		name       string
+		desired    *tcloudv1alpha1.User
+		latest     *tcloudv1alpha1.User
+		expKind    string
+		expErr     string
+		expID      string
+		expAdopted bool
+		expSpec    tcloudv1alpha1.UserSpec
+	}{
+		{
+			name:    "a half-finished adoption's user is gone, so it requeues without creating one",
+			desired: linked,
+			latest:  gone,
+			expKind: kindRequeue,
+			expErr:  `no tcloud user with ID "user-1" to adopt`,
+			expID:   userID,
+		},
+		{
+			name:       "an adopted user is gone, so it stops without recreating it",
+			desired:    adopted,
+			latest:     gone,
+			expKind:    kindTerminal,
+			expErr:     "no longer exists in Temporal Cloud",
+			expID:      userID,
+			expAdopted: true,
+		},
+		{
+			name:    "the found user is an account owner, so it isn't adopted",
+			desired: adoptDesired,
+			latest:  owner,
+			expKind: kindTerminal,
+			expErr:  `can't adopt tcloud user "user-1": it is an account Owner`,
+		},
+		{
+			name:    "the found user's email doesn't match the CR's, so it isn't adopted",
+			desired: otherEmail,
+			latest:  found,
+			expKind: kindTerminal,
+			expErr:  `its email "alice@example.com" doesn't match the CR's email "bob@example.com"`,
+			expSpec: otherEmail.Spec,
+		},
+		{
+			name:       "the found user is active, so it's adopted with its spec from temporal cloud",
+			desired:    adoptDesired,
+			latest:     found,
+			expKind:    kindNil,
+			expID:      userID,
+			expAdopted: true,
+			expSpec:    found.Spec,
+		},
+		{
+			name:       "an adopted user matches temporal cloud, so nothing is sent",
+			desired:    adoptedFound,
+			latest:     adoptedFound,
+			expKind:    kindNil,
+			expID:      userID,
+			expAdopted: true,
+			expSpec:    found.Spec,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(tt *testing.T) {
+			require := require.New(tt)
+
+			got, err := runSync(tt, tc.desired, tc.latest)
+
+			require.Equal(tc.expKind, errKind(err), "err: %v", err)
+			if tc.expErr != "" {
+				require.ErrorContains(err, tc.expErr)
+			}
+			gotRes := got.(types.Resource)
+			require.Equal(tc.expID, gotRes.ResourceStatus().ID)
+			require.Equal(tc.expAdopted, gotRes.IsAdopted())
+			require.Equal(tc.expSpec, userOf(got).Spec)
+		})
+	}
 }
