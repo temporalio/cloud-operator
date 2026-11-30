@@ -117,6 +117,9 @@ func getMembers(
 	var out []cloudcommon.ResourceReferenceOrID
 	// Temporal Cloud's default page size is used, because its maximum (500)
 	// is lower than the API documents and may change.
+	//
+	// TODO: revisit whether to pass a page size once we have real-world
+	// metrics on how large user groups get.
 	req := &tcloudservicev1.GetUserGroupMembersRequest{GroupId: groupID}
 	for {
 		resp, err := tcc.GetUserGroupMembers(ctx, req)
