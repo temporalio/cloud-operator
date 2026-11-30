@@ -5,6 +5,99 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0/).
 
+## [0.2.0](https://github.com/temporalio/cloud-operator/compare/v0.1.0...v0.2.0) - 2026-11-30
+
+### Features
+
+- **serviceaccount:** resolve project refs and share resolved references ([`32e413b`](https://github.com/temporalio/cloud-operator/commit/32e413bab0a6406ebb5bf9b17c8fdbe0f998828b))
+- **serviceaccount:** adopt existing service accounts ([`cf4b6f7`](https://github.com/temporalio/cloud-operator/commit/cf4b6f78b6e6ca34d5bbcd1cf8d08f8199fc5986))
+- **project:** adopt existing projects by resource-id ([`4b68141`](https://github.com/temporalio/cloud-operator/commit/4b68141319ed6bebc967e9d6df4991f2ffd10c5e))
+- **apikey:** run the api key controller and test it against temporal cloud ([`e08fe0b`](https://github.com/temporalio/cloud-operator/commit/e08fe0b5dca9a5791c267b5cf972ec933486cae5))
+- **apikey:** delete api keys and keep the token secret on retain ([`168f83f`](https://github.com/temporalio/cloud-operator/commit/168f83fca6aed53c21de018af1ddca95021c333c))
+- **apikey:** update mutable api key fields and add controller tests ([`638f878`](https://github.com/temporalio/cloud-operator/commit/638f8786ed4df72b52b301d2f9d1ee9f0dc35c82))
+- **apikey:** create api keys and store their tokens in secrets ([`627d52f`](https://github.com/temporalio/cloud-operator/commit/627d52f9d31c768ec923cddd5548b4281d5d8319))
+- **reference:** resolve service account refs to temporal cloud ids ([`2ab2fee`](https://github.com/temporalio/cloud-operator/commit/2ab2fee0da239f7cfc8b8a4d8f2856f40cbe7ad9))
+- **api:** require api key spec.token and make spec optional ([`0161cbf`](https://github.com/temporalio/cloud-operator/commit/0161cbf3712a8f65e35e5284b0392e8625a37b53))
+- **admission:** validate adoption annotations with admission policies ([#64](https://github.com/temporalio/cloud-operator/pull/64)) ([`4a68ad7`](https://github.com/temporalio/cloud-operator/commit/4a68ad7cb322753442d5d1c31c691ed13d3ddc39))
+- add project crd + proto helpers and unit tests ([`454a797`](https://github.com/temporalio/cloud-operator/commit/454a7975da00ee48d9c9eb5210b2b76ca7853d1f))
+- **crd:** feat(crd): add service account CRD ([`3a5b7d3`](https://github.com/temporalio/cloud-operator/commit/3a5b7d3cd89b473301288d16e76ec39b8188b926))
+
+### Bug Fixes
+
+- **user:** build the User CR against the shared ref types ([`d972572`](https://github.com/temporalio/cloud-operator/commit/d9725727f30cbb1560d06bea665283ecb154fcc4))
+- **namespace:** create the namespace specified in spec.project ([`83f4333`](https://github.com/temporalio/cloud-operator/commit/83f43331760bf86de2bde68952d1e164c89af541))
+- remove periodic gh trigger ([`bb798cf`](https://github.com/temporalio/cloud-operator/commit/bb798cf0d15355fef3e6df0cf838ef530bab9c58))
+- **crd:** updated display name doc string and account scoped access names ([`eb29842`](https://github.com/temporalio/cloud-operator/commit/eb29842ccd145ac6b69b14b3bd96952c81904127))
+
+### Refactoring
+
+- **adoption:** move the namespace adoption helpers into a shared package ([`8288abd`](https://github.com/temporalio/cloud-operator/commit/8288abd6e5a5d3c48fccef5280631db4f8ebfa08))
+- **apikey:** use the shared deletion helpers ([`adfa697`](https://github.com/temporalio/cloud-operator/commit/adfa6975ff6690008643b7ebbaf25348c95a9ef6))
+- make ObjectMeta non-optional ([`b77a2b5`](https://github.com/temporalio/cloud-operator/commit/b77a2b5876013fccba3a5f7ed1a318c0d43362c9))
+- take the owner id from either the ref or the id ([`d546531`](https://github.com/temporalio/cloud-operator/commit/d546531a5c0da1def154aedd73d60f77d7050227))
+
+### Documentation
+
+- **changelog:** trim v0.1.0 entry ([`9e252cc`](https://github.com/temporalio/cloud-operator/commit/9e252ccc4dbc32914b6d85f49db1586f8bec370f))
+- **changelog:** update for v0.1.0 [skip ci] ([`83e7583`](https://github.com/temporalio/cloud-operator/commit/83e758389142434e2a7378851f796cdbe4ec942c))
+
+### Tests
+
+- **e2e:** simplify the refs suite and check each resource directly ([`c93cf1d`](https://github.com/temporalio/cloud-operator/commit/c93cf1da564bee17ed2a4d6896a0c24ffeda788b))
+- **e2e:** apply and delete dependent resources in one step ([`5649a06`](https://github.com/temporalio/cloud-operator/commit/5649a06db8688f21712a33ff06b56c1788ebb614))
+- **e2e:** adopt a project, namespace and service account created outside the operator ([`5ef2fea`](https://github.com/temporalio/cloud-operator/commit/5ef2fead408dfd5cac07ec0e772ea21a771f210b))
+- add end-to-end tests for namespaces against tcloud ([`9f80908`](https://github.com/temporalio/cloud-operator/commit/9f8090800c911dc206d01138616ce2af18037fcf))
+
+### Build System
+
+- **deps:** bump go.opentelemetry.io/otel/trace from 1.46.0 to 1.47.0 ([#83](https://github.com/temporalio/cloud-operator/pull/83)) ([`35997a1`](https://github.com/temporalio/cloud-operator/commit/35997a18af014eece2c43b5e33b22b8392757864))
+
+### Continuous Integration
+
+- require a linked issue on pull requests ([`8422de2`](https://github.com/temporalio/cloud-operator/commit/8422de2308859c57cdfb1c84e3f809120b65c818))
+- test-cloud CI runner ([#88](https://github.com/temporalio/cloud-operator/pull/88)) ([`438d6e2`](https://github.com/temporalio/cloud-operator/commit/438d6e24fe95cbb746dd1a8d4c765bf3d91d1cc9))
+
+### Chores
+
+- add unit test conventions rule for coding agents ([#80](https://github.com/temporalio/cloud-operator/pull/80)) ([`33a3d8b`](https://github.com/temporalio/cloud-operator/commit/33a3d8bc2f8be493e80cd38ceee610fed68d8411))
+- add comment conventions rule for coding agents ([#79](https://github.com/temporalio/cloud-operator/pull/79)) ([`1e84330`](https://github.com/temporalio/cloud-operator/commit/1e843307e93821743f34eeee7ec026abb70d532b))
+
+### Other Changes
+
+- adding a TODO from Tomba's review ([`4877570`](https://github.com/temporalio/cloud-operator/commit/48775704307e29a6e0af76fc2f2a91d4134bbee8))
+- Add UserGroup adoption ([`8dfe127`](https://github.com/temporalio/cloud-operator/commit/8dfe127aa862df1170f25e5b7076af2c74ce873c))
+- User adoption ([`9c74d2e`](https://github.com/temporalio/cloud-operator/commit/9c74d2ea3715af33ff98fae634889e5e8ee1a419))
+- Use Cloud's default page size for GetUserGroupMembers ([`da43402`](https://github.com/temporalio/cloud-operator/commit/da43402ef4f01d0d2b9e7fa1f5393c338933afd6))
+- Add UserGroup member tests ([`bd01de4`](https://github.com/temporalio/cloud-operator/commit/bd01de408df9cc135d6d50f7569a7ccc2982d952))
+- Splitting a follow up fix ([`90adfa1`](https://github.com/temporalio/cloud-operator/commit/90adfa174c8cfe80a1bef52dd96821d1432e1aa2))
+- UserGroup members ([`c7e9da9`](https://github.com/temporalio/cloud-operator/commit/c7e9da9b87ece27dc4bb790d0f6f35a828b5a0f4))
+- Add UserGroup controller ([`d690687`](https://github.com/temporalio/cloud-operator/commit/d69068733a331c18d35be5bc30750e3e7a930f38))
+- adding latest and sync ([`971d93e`](https://github.com/temporalio/cloud-operator/commit/971d93eac797cb697b45e8b22e79620f743a5051))
+- UserGroup controller ([`09733d4`](https://github.com/temporalio/cloud-operator/commit/09733d46c7690dd0f456af520a6c11dc09be95e1))
+- Fix main build after ResolvedReference rename ([`441a819`](https://github.com/temporalio/cloud-operator/commit/441a8195923dd6d921478fe02f2a5ee46c0f2eea))
+- Fix UserGroupReferences after ResolvedReference rename ([`2f7bd40`](https://github.com/temporalio/cloud-operator/commit/2f7bd404a641ce36169dfd37c954b3a2ae2dbc61))
+- Address review from Tomba ([`50c1924`](https://github.com/temporalio/cloud-operator/commit/50c1924b81fa2b4b5fbaa9cd5702ba680b6cf2a1))
+- Add UserGroup CRD ([`71448a6`](https://github.com/temporalio/cloud-operator/commit/71448a659bb5912c24cb3635c710be02af2cb155))
+- Add User controller ([`a4af638`](https://github.com/temporalio/cloud-operator/commit/a4af638960a565906601fc9b7d4b796ec7738b2c))
+- Share deletion helpers across controllers and align namespace controller layout ([#86](https://github.com/temporalio/cloud-operator/pull/86)) ([`f7abb6e`](https://github.com/temporalio/cloud-operator/commit/f7abb6e9d17ac8befbbb6e27f535e05f1847a7e7))
+- Add User CRD ([`0284349`](https://github.com/temporalio/cloud-operator/commit/0284349a6d76490a0e37ce3b5aa9adc0ef1bb90d))
+- Add project controller implementation ([`5e11783`](https://github.com/temporalio/cloud-operator/commit/5e11783a3f152f7bf9156eafd0ead3a2cc6cf8a1))
+- Remove +optional marker from Namespace ObjectMeta ([`cec2bcf`](https://github.com/temporalio/cloud-operator/commit/cec2bcf04c967a0a2f9a3fecfe8dde8e6003b3b3))
+- Address review from Jay ([`915c952`](https://github.com/temporalio/cloud-operator/commit/915c952624b50af9d8e44394f03bf06c299354a7))
+- add service account controller ([#72](https://github.com/temporalio/cloud-operator/pull/72)) ([`66eca48`](https://github.com/temporalio/cloud-operator/commit/66eca4828b4f1edb291b9623d3068383a8231464))
+- Convert adoption reconcile tests to table tests ([`0722ff5`](https://github.com/temporalio/cloud-operator/commit/0722ff5a6fc2e9843971843c30d2387b3a536463))
+- Refactor adoptNamespace tests into a table test ([`f1836db`](https://github.com/temporalio/cloud-operator/commit/f1836db0cb6ef08c23cdf578d3d0fa557518933c))
+- Adopt existing Temporal Cloud Namespaces by resource-id ([`97b9673`](https://github.com/temporalio/cloud-operator/commit/97b96732de83c81fcbe96baa8fb8cc4c1c4dca32))
+- add APIKey CRD and proto conversions ([`ec94270`](https://github.com/temporalio/cloud-operator/commit/ec94270865439aa90a8e0ee04eee157cf7ecbdc2))
+- Fix the shared adoption helpers in pkg/resource/base ([#71](https://github.com/temporalio/cloud-operator/pull/71)) ([`a390514`](https://github.com/temporalio/cloud-operator/commit/a39051493d4cdc74031d33688482ca501f83b5ab))
+- bump kube-temporal dependency to v0.8.0 ([`c657fd6`](https://github.com/temporalio/cloud-operator/commit/c657fd6bb751680a6f379f344a1cc2816896817f))
+- refactor reconcilers for latest kube-temporal ([`586c9a2`](https://github.com/temporalio/cloud-operator/commit/586c9a2d9c4b7028de796811f2b7a68c9faaf825))
+- Change Namespace.Spec.Project structure ([`80c5d18`](https://github.com/temporalio/cloud-operator/commit/80c5d18f84259d743311ccdfe05899d3b81de9f9))
+- refactor the FromProto methods to return structs ([`5ce1615`](https://github.com/temporalio/cloud-operator/commit/5ce1615726292b567c66d5715c3f12c62b94e0ad))
+- Refactor v1alpha1 api proto helpers, move namespace_test.go tests to v1alpha1_test package ([`7b9e66d`](https://github.com/temporalio/cloud-operator/commit/7b9e66da855e1a5990a8f96e339eda446b4e5586))
+- Add adoption-policy annotation and AdoptionPolicy type ([`caaf8d6`](https://github.com/temporalio/cloud-operator/commit/caaf8d635c97dbf3b3c197ce5c0395ea4b89351a))
+- update README to point to v0.1.0 ([`e0a14a1`](https://github.com/temporalio/cloud-operator/commit/e0a14a16e94e7c1f232dc93975892a64c5e52630))
+
 ## [0.1.0](https://github.com/temporalio/cloud-operator/releases/tag/v0.1.0) - 2026-10-30
 
 ### Features
