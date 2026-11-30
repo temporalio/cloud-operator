@@ -53,7 +53,10 @@ spec:
           metadata:
             type: object
           spec:
-            description: Spec defines the desired state of the User Group.
+            description: |-
+              Spec defines the desired state of the User Group.
+              A CR that adopts an existing User Group can leave it out, and adopting
+              fills it in from Temporal Cloud.
             properties:
               access:
                 description: |-
@@ -575,8 +578,6 @@ spec:
                     type: string
                 type: object
             type: object
-        required:
-        - spec
         type: object
     served: true
     storage: true

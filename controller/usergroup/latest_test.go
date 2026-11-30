@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -169,4 +170,74 @@ func memberPage(pages [][]string, pageToken string) *tcloudservicev1.GetUserGrou
 		}
 	}
 	return resp
+}
+
+func TestReconciler_ResourceLatest_Adopt(t *testing.T) {
+	fromCloud := &tcloudidentityv1.UserGroup{
+		Id:              groupID,
+		ResourceVersion: "rv-1",
+		State:           tcloudresourcev1.ResourceState_RESOURCE_STATE_ACTIVE,
+		Spec:            cloudSpec(),
+	}
+
+	cases := []struct {
+		name        string
+		getGroup    *tcloudidentityv1.UserGroup
+		getErr      error
+		expErr      string
+		expSpec     tcloudv1alpha1.UserGroupSpec
+		expResource cloudcommon.ResourceStatus
+	}{
+		{
+			name:   "an adopt CR's user group doesn't exist, so an error is returned",
+			getErr: status.Error(codes.NotFound, "user group not found"),
+			expErr: `no tcloud user group with ID "group-1" to adopt`,
+		},
+		{
+			name:   "an adopt CR's user group can't be read, so an error is returned",
+			getErr: status.Error(codes.PermissionDenied, "api key can't read user groups"),
+			expErr: `failed getting tcloud user group "group-1" to adopt`,
+		},
+		{
+			name:     "an adopt CR's user group is read from temporal cloud by its resource-id annotation",
+			getGroup: fromCloud,
+			expSpec:  tcloudv1alpha1.UserGroupSpec{}.FromProto(cloudSpec()),
+			expResource: cloudcommon.ResourceStatus{
+				ID: groupID, Version: "rv-1", State: cloudcommon.ResourceStateActive,
+			},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(tt *testing.T) {
+			require := require.New(tt)
+			var gotReq atomic.Pointer[tcloudservicev1.GetUserGroupRequest]
+			getUserGroup := fakeserver.WithGetUserGroup(func(
+				_ context.Context, req *tcloudservicev1.GetUserGroupRequest,
+			) (*tcloudservicev1.GetUserGroupResponse, error) {
+				gotReq.Store(req)
+				return &tcloudservicev1.GetUserGroupResponse{Group: tc.getGroup}, tc.getErr
+			})
+			getMembers := fakeserver.WithGetUserGroupMembers(func(
+				context.Context, *tcloudservicev1.GetUserGroupMembersRequest,
+			) (*tcloudservicev1.GetUserGroupMembersResponse, error) {
+				return &tcloudservicev1.GetUserGroupMembersResponse{}, nil
+			})
+			r := newReconciler(tt, nil, getUserGroup, getMembers)
+			current := usergroup.NewResource(newAdoptUserGroup())
+			before := current.DeepCopy()
+
+			got, err := r.ResourceLatest(context.TODO(), current)
+
+			require.Equal(before.CR(), current.CR(), "current must not be mutated")
+			require.NotNil(gotReq.Load())
+			require.Equal(groupID, gotReq.Load().GetGroupId())
+			if tc.expErr != "" {
+				require.ErrorContains(err, tc.expErr)
+				return
+			}
+			require.NoError(err)
+			require.Equal(tc.expSpec, userGroupOf(got).Spec)
+			require.Equal(tc.expResource, statusOf(got))
+		})
+	}
 }

@@ -16,6 +16,7 @@ import (
 	tcloudv1alpha1 "github.com/temporalio/cloud-operator/api/cloud/v1alpha1"
 	"github.com/temporalio/cloud-operator/controller/usergroup"
 	fakeserver "github.com/temporalio/cloud-operator/pkg/testutil/temporal/cloud/fake/server"
+	"github.com/temporalio/cloud-operator/pkg/types"
 )
 
 const (
@@ -415,6 +416,161 @@ func TestReconciler_ResourceSync_Members(t *testing.T) {
 				require.Equal(tc.expRemoved, removed.Load().GetMemberId().GetUserId())
 			}
 			require.Equal(tc.latest.Status, userGroupOf(got).Status, "a member change must not change status")
+		})
+	}
+}
+
+func TestReconciler_ResourceSync_Adopt(t *testing.T) {
+	adoptDesired := newAdoptUserGroup()
+	googleSpec := func(email string) tcloudv1alpha1.UserGroupSpec {
+		return tcloudv1alpha1.UserGroupSpec{
+			DisplayName: groupName,
+			GoogleGroup: &tcloudv1alpha1.GoogleGroupSpec{EmailAddress: email},
+		}
+	}
+
+	// found is latest for the active cloud group to adopt.
+	found := adoptDesired.DeepCopy()
+	found.Spec = tcloudv1alpha1.UserGroupSpec{}.FromProto(cloudSpec())
+	found.Status.Resource = cloudcommon.ResourceStatus{
+		ID: groupID, Version: "rv-1", State: cloudcommon.ResourceStateActive,
+	}
+
+	googleFound := found.DeepCopy()
+	googleFound.Spec = googleSpec("oncall@example.com")
+
+	// The CRD has no SCIM group type, so a SCIM group read from Temporal Cloud
+	// has neither googleGroup nor cloudGroup set.
+	scimFound := found.DeepCopy()
+	scimFound.Spec.CloudGroup = nil
+
+	// linked is desired for an adoption that saved the ID but not adopted-on.
+	linked := adoptDesired.DeepCopy()
+	linked.Status.Resource.ID = groupID
+
+	adopted := linked.DeepCopy()
+	adopted.Annotations[cloudcommon.AnnotationKeyAdoptedOn] = "2026-11-03T12:00:00Z"
+
+	// gone is latest for a group deleted outside of the operator.
+	gone := adoptDesired.DeepCopy()
+
+	// goneAfterSeen is latest for a group that GetUserGroup returned before
+	// but no longer finds. A group that wasn't adopted is created again here.
+	goneAfterSeen := adoptDesired.DeepCopy()
+	goneAfterSeen.Status.Resource.ID = groupID
+
+	// adoptedFound is both desired and latest once adoption has saved the
+	// spec from Temporal Cloud into the CR.
+	adoptedFound := found.DeepCopy()
+	adoptedFound.Annotations[cloudcommon.AnnotationKeyAdoptedOn] = "2026-11-03T12:00:00Z"
+
+	wantsCloudGroup := adoptDesired.DeepCopy()
+	wantsCloudGroup.Spec = newUserGroup().Spec
+
+	wantsOtherEmail := adoptDesired.DeepCopy()
+	wantsOtherEmail.Spec = googleSpec("payments@example.com")
+
+	// Empty exp fields mean no error, no ID saved and an empty spec. No case
+	// sets a CreateUserGroup or UpdateUserGroup handler, so a create or update
+	// would fail with an error the case doesn't expect.
+	cases := []struct {
+		name       string
+		desired    *tcloudv1alpha1.UserGroup
+		latest     *tcloudv1alpha1.UserGroup
+		expKind    string
+		expErr     string
+		expID      string
+		expAdopted bool
+		expSpec    tcloudv1alpha1.UserGroupSpec
+	}{
+		{
+			name:    "a half-finished adoption's user group is gone, so it requeues without creating one",
+			desired: linked,
+			latest:  gone,
+			expKind: kindRequeue,
+			expErr:  `no tcloud user group with ID "group-1" to adopt`,
+			expID:   groupID,
+		},
+		{
+			name:       "an adopted user group is gone, so it stops without recreating it",
+			desired:    adopted,
+			latest:     gone,
+			expKind:    kindTerminal,
+			expErr:     "no longer exists in Temporal Cloud",
+			expID:      groupID,
+			expAdopted: true,
+		},
+		{
+			name:       "an adopted user group seen before is gone, so it stops without recreating it",
+			desired:    adopted,
+			latest:     goneAfterSeen,
+			expKind:    kindTerminal,
+			expErr:     "no longer exists in Temporal Cloud",
+			expID:      groupID,
+			expAdopted: true,
+		},
+		{
+			name:    "the found user group is a SCIM group, so it isn't adopted",
+			desired: adoptDesired,
+			latest:  scimFound,
+			expKind: kindTerminal,
+			expErr:  `can't adopt tcloud user group "group-1": it is a SCIM group`,
+		},
+		{
+			name:    "the found user group's type doesn't match the CR's, so it isn't adopted",
+			desired: wantsCloudGroup,
+			latest:  googleFound,
+			expKind: kindTerminal,
+			expErr:  "which is a Google group but the spec is a cloud group",
+			expSpec: wantsCloudGroup.Spec,
+		},
+		{
+			name:    "the found Google group's email doesn't match the CR's, so it isn't adopted",
+			desired: wantsOtherEmail,
+			latest:  googleFound,
+			expKind: kindTerminal,
+			expErr:  `which is the Google group "oncall@example.com" but spec.googleGroup.emailAddress is "payments@example.com"`,
+			expSpec: wantsOtherEmail.Spec,
+		},
+		{
+			name:       "the found cloud group is active, so it's adopted with its spec from temporal cloud",
+			desired:    adoptDesired,
+			latest:     found,
+			expID:      groupID,
+			expAdopted: true,
+			expSpec:    found.Spec,
+		},
+		{
+			name:       "the found Google group is active, so it's adopted with its spec from temporal cloud",
+			desired:    adoptDesired,
+			latest:     googleFound,
+			expID:      groupID,
+			expAdopted: true,
+			expSpec:    googleFound.Spec,
+		},
+		{
+			name:       "an adopted user group matches temporal cloud, so nothing is sent",
+			desired:    adoptedFound,
+			latest:     adoptedFound,
+			expID:      groupID,
+			expAdopted: true,
+			expSpec:    found.Spec,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(tt *testing.T) {
+			require := require.New(tt)
+
+			got, err := runSync(tt, tc.desired, tc.latest)
+
+			requireErrKind(tt, tc.expKind, err)
+			if tc.expErr != "" {
+				require.ErrorContains(err, tc.expErr)
+			}
+			gotRes := got.(types.Resource)
+			require.Equal(tc.expID, gotRes.ResourceStatus().ID)
+			require.Equal(tc.expAdopted, gotRes.IsAdopted())
+			require.Equal(tc.expSpec, userGroupOf(got).Spec)
 		})
 	}
 }

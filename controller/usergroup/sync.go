@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"time"
 
 	ctrlerrors "github.com/temporalio/kube-temporal/pkg/controller/errors"
 	ctrlreqlog "github.com/temporalio/kube-temporal/pkg/controller/request/log"
@@ -15,6 +16,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	tcloudv1alpha1 "github.com/temporalio/cloud-operator/api/cloud/v1alpha1"
+	"github.com/temporalio/cloud-operator/pkg/reconciler/adoption"
 	"github.com/temporalio/cloud-operator/pkg/resource/reference"
 	"github.com/temporalio/cloud-operator/pkg/temporal/cloud"
 	"github.com/temporalio/cloud-operator/pkg/types"
@@ -38,6 +40,16 @@ func (r *Reconciler) ResourceSync(
 		exit(err)
 	}()
 
+	desiredRes := desired.(types.Resource)
+	if adoption.Wanted(desiredRes) {
+		var adopted kttypes.Resource
+		adopted, err = adoption.Adopt(
+			desiredRes, latest.(types.Resource), resourceKind, time.Now(),
+			adoptCheck(desired.CR().(*tcloudv1alpha1.UserGroup)),
+		)
+		return adopted, err
+	}
+
 	updated := latest.DeepCopy()
 
 	tcc, err := r.CloudClientFor(ctx, desired)
@@ -56,6 +68,9 @@ func (r *Reconciler) ResourceSync(
 	updatedGroup := updated.CR().(*tcloudv1alpha1.UserGroup)
 	switch {
 	case !latest.(types.Resource).PreviouslyReconciled():
+		if err = adoption.CheckNotRecreated(desiredRes, resourceKind); err != nil {
+			return adoption.Unchanged(desiredRes), err
+		}
 		err = createUserGroup(ctx, tcc, desiredGroup, updatedGroup)
 		return updated, err
 	case latestGroup.Status.Resource.State == "":
@@ -63,6 +78,12 @@ func (r *Reconciler) ResourceSync(
 		// This is either a CREATE operation that hasn't finished yet or
 		// the user group was deleted outside of the operator, and it is
 		// created again.
+		//
+		// An adopted group was never created by the operator, so it is gone
+		// and isn't created again.
+		if err = adoption.CheckNotRecreated(desiredRes, resourceKind); err != nil {
+			return adoption.Unchanged(desiredRes), err
+		}
 		if opID := latestGroup.Status.Resource.AsyncOperationID; opID != "" {
 			if err = checkCreate(ctx, tcc, latestGroup.Status.Resource.ID, opID); err != nil {
 				return updated, err
