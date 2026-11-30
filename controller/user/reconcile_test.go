@@ -32,6 +32,30 @@ const (
 	nsID          = "payments.acct1"
 )
 
+// Kinds of error the controller treats differently, as returned by errKind.
+const (
+	kindNil      = "nil"
+	kindRequeue  = "requeue"
+	kindTerminal = "terminal"
+	kindOther    = "other"
+)
+
+// errKind classifies err the way the kube-temporal controller does.
+func errKind(err error) string {
+	var terminal *ctrlerrors.TerminalError
+	var requeueAfter *requeue.RequeueNeededAfter
+	switch {
+	case err == nil:
+		return kindNil
+	case errors.As(err, &terminal):
+		return kindTerminal
+	case errors.As(err, &requeueAfter):
+		return kindRequeue
+	default:
+		return kindOther
+	}
+}
+
 // newReconciler returns a Reconciler that talks to a fake Temporal Cloud server
 // set up with serverOpts, and reads CRs from a fake Kubernetes client holding kubeObjs.
 func newReconciler(
@@ -87,6 +111,18 @@ func newUser() *tcloudv1alpha1.User {
 				},
 			}},
 		},
+	}
+	return u
+}
+
+// newAdoptUser returns a User CR that adopts the Temporal Cloud user userID.
+func newAdoptUser() *tcloudv1alpha1.User {
+	u := &tcloudv1alpha1.User{}
+	u.Namespace = kubeNamespace
+	u.Name = userName
+	u.Annotations = map[string]string{
+		cloudcommon.AnnotationKeyAdoptionPolicy: string(cloudcommon.AdoptionPolicyAdopt),
+		cloudcommon.AnnotationKeyResourceID:     userID,
 	}
 	return u
 }
