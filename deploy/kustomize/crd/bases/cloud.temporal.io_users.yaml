@@ -53,7 +53,10 @@ spec:
           metadata:
             type: object
           spec:
-            description: Spec defines the desired state of the User.
+            description: |-
+              Spec defines the desired state of the User.
+              A CR that adopts an existing User can leave it out, and adopting fills
+              it in from Temporal Cloud.
             properties:
               access:
                 description: |-
@@ -469,8 +472,6 @@ spec:
                     type: string
                 type: object
             type: object
-        required:
-        - spec
         type: object
     served: true
     storage: true

@@ -175,3 +175,64 @@ func TestReconciler_ResourceLatest(t *testing.T) {
 		require.ErrorContains(t, err, "failed getting tcloud user")
 	})
 }
+
+func TestReconciler_ResourceLatest_Adopt(t *testing.T) {
+	fromCloud := &tcloudidentityv1.User{
+		Id:              userID,
+		ResourceVersion: "rv-1",
+		State:           tcloudresourcev1.ResourceState_RESOURCE_STATE_ACTIVE,
+		Spec:            cloudSpec(),
+	}
+
+	cases := []struct {
+		name        string
+		getUser     *tcloudidentityv1.User
+		getErr      error
+		expErr      string
+		expSpec     tcloudv1alpha1.UserSpec
+		expResource cloudcommon.ResourceStatus
+	}{
+		{
+			name:   "an adopt CR's user doesn't exist, so an error is returned",
+			getErr: status.Error(codes.NotFound, "user not found"),
+			expErr: `no tcloud user with ID "user-1" to adopt`,
+		},
+		{
+			name:   "an adopt CR's user can't be read, so an error is returned",
+			getErr: status.Error(codes.PermissionDenied, "api key can't read users"),
+			expErr: `failed getting tcloud user "user-1" to adopt`,
+		},
+		{
+			name:    "an adopt CR's user is read from temporal cloud by its resource-id annotation",
+			getUser: fromCloud,
+			expSpec: tcloudv1alpha1.UserSpec{}.FromProto(cloudSpec()),
+			expResource: cloudcommon.ResourceStatus{
+				ID: userID, Version: "rv-1", State: cloudcommon.ResourceStateActive,
+			},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(tt *testing.T) {
+			require := require.New(tt)
+			var gotReq atomic.Pointer[tcloudservicev1.GetUserRequest]
+			getUser := fakeserver.WithGetUser(func(
+				_ context.Context, req *tcloudservicev1.GetUserRequest,
+			) (*tcloudservicev1.GetUserResponse, error) {
+				gotReq.Store(req)
+				return &tcloudservicev1.GetUserResponse{User: tc.getUser}, tc.getErr
+			})
+
+			got, err := runLatest(tt, newAdoptUser(), nil, getUser)
+
+			require.NotNil(gotReq.Load())
+			require.Equal(userID, gotReq.Load().GetUserId())
+			if tc.expErr != "" {
+				require.ErrorContains(err, tc.expErr)
+				return
+			}
+			require.NoError(err)
+			require.Equal(tc.expSpec, got.Spec)
+			require.Equal(tc.expResource, got.Status.Resource)
+		})
+	}
+}

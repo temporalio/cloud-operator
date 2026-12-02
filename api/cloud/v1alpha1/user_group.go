@@ -22,8 +22,10 @@ type UserGroup struct {
 	metav1.ObjectMeta `json:"metadata,omitempty"`
 
 	// Spec defines the desired state of the User Group.
-	// +required
-	Spec UserGroupSpec `json:"spec"`
+	// A CR that adopts an existing User Group can leave it out, and adopting
+	// fills it in from Temporal Cloud.
+	// +optional
+	Spec UserGroupSpec `json:"spec,omitzero"`
 	// Status describes the current status of the User Group.
 	// +optional
 	Status UserGroupStatus `json:"status,omitempty"`
@@ -80,9 +82,18 @@ type GoogleGroupSpec struct {
 }
 
 // CloudGroupSpec describes a User Group whose members are managed in
-// Temporal Cloud. It has no fields.
+// Temporal Cloud.
 // Maps to Temporal Cloud proto `CloudGroupSpec`.
-type CloudGroupSpec struct{}
+type CloudGroupSpec struct {
+	// Members are the Users in the User Group. The operator adds and removes
+	// members in Temporal Cloud so the group has exactly these Users.
+	// Maps to Temporal Cloud `AddUserGroupMember` and `RemoveUserGroupMember`.
+	// +optional
+	// +listType=atomic
+	// +kubebuilder:validation:MaxItems=1000
+	// +kubebuilder:validation:XValidation:rule="self.all(a, self.exists_one(b, b == a))",message="each member can only appear once"
+	Members []cloudcommon.ResourceReferenceOrID `json:"members,omitempty"`
+}
 
 // UserGroupStatus describes the current status of a Temporal Cloud User Group.
 // +k8s:openapi-gen=true
@@ -107,6 +118,47 @@ type UserGroupReferences struct {
 	// +listMapKey=namespace
 	// +listMapKey=name
 	Namespaces []cloudcommon.ResolvedReference `json:"namespaces,omitempty"`
+	// Projects are the Project CRs referenced by the spec that have a
+	// Temporal Cloud ID.
+	// +optional
+	// +listType=map
+	// +listMapKey=namespace
+	// +listMapKey=name
+	Projects []cloudcommon.ResolvedReference `json:"projects,omitempty"`
+	// Users are the User CRs referenced by the spec that have a Temporal
+	// Cloud ID.
+	// +optional
+	// +listType=map
+	// +listMapKey=namespace
+	// +listMapKey=name
+	Users []cloudcommon.ResolvedReference `json:"users,omitempty"`
+}
+
+// UserID returns the Temporal Cloud ID of the User CR that the supplied
+// reference points to, and whether it has been resolved.
+func (r UserGroupReferences) UserID(
+	ref cloudcommon.ResourceReference,
+	referrerNamespace string,
+) (string, bool) {
+	return cloudcommon.ResolvedID(r.Users, ref, referrerNamespace)
+}
+
+// NamespaceID returns the Temporal Cloud ID of the Namespace CR that the
+// supplied reference points to, and whether it has been resolved.
+func (r UserGroupReferences) NamespaceID(
+	ref cloudcommon.ResourceReference,
+	referrerNamespace string,
+) (string, bool) {
+	return cloudcommon.ResolvedID(r.Namespaces, ref, referrerNamespace)
+}
+
+// ProjectID returns the Temporal Cloud ID of the Project CR that the supplied
+// reference points to, and whether it has been resolved.
+func (r UserGroupReferences) ProjectID(
+	ref cloudcommon.ResourceReference,
+	referrerNamespace string,
+) (string, bool) {
+	return cloudcommon.ResolvedID(r.Projects, ref, referrerNamespace)
 }
 
 // UserGroupList is a list of UserGroup resources.
@@ -160,6 +212,68 @@ func (s UserGroupSpec) FromProto(in *tcloudidentityv1.UserGroupSpec) UserGroupSp
 		}
 	case in.GetCloudGroup() != nil:
 		out.CloudGroup = &CloudGroupSpec{}
+	}
+	return out
+}
+
+// MemberIDs returns the Temporal Cloud user ID of each member, with each User
+// ref replaced by its ID from `refs`. A ref without an ID yet is left out.
+func (s UserGroupSpec) MemberIDs(
+	referrerNamespace string,
+	refs UserGroupReferences,
+) []string {
+	if s.CloudGroup == nil {
+		return nil
+	}
+	var out []string
+	for _, m := range s.CloudGroup.Members {
+		id := m.ID
+		if m.Ref != nil {
+			id, _ = refs.UserID(*m.Ref, referrerNamespace)
+		}
+		if id != "" {
+			out = append(out, id)
+		}
+	}
+	return out
+}
+
+// ToProto returns the Temporal Cloud UserGroupSpec for the spec, with each
+// Namespace and Project ref replaced by its ID from `refs`.
+func (s UserGroupSpec) ToProto(
+	referrerNamespace string,
+	refs UserGroupReferences,
+) *tcloudidentityv1.UserGroupSpec {
+	namespaceID := func(namespace cloudcommon.ResourceReferenceOrID) string {
+		if namespace.Ref == nil {
+			return namespace.ID
+		}
+		id, _ := refs.NamespaceID(*namespace.Ref, referrerNamespace)
+		return id
+	}
+	projectID := func(project cloudcommon.ResourceReferenceOrID) string {
+		if project.Ref == nil {
+			return project.ID
+		}
+		id, _ := refs.ProjectID(*project.Ref, referrerNamespace)
+		return id
+	}
+
+	out := &tcloudidentityv1.UserGroupSpec{
+		DisplayName: s.DisplayName,
+		Access:      s.Access.toProto(namespaceID, projectID),
+	}
+	switch {
+	case s.GoogleGroup != nil:
+		out.GroupType = &tcloudidentityv1.UserGroupSpec_GoogleGroup{
+			GoogleGroup: &tcloudidentityv1.GoogleGroupSpec{
+				EmailAddress: s.GoogleGroup.EmailAddress,
+			},
+		}
+	case s.CloudGroup != nil:
+		out.GroupType = &tcloudidentityv1.UserGroupSpec_CloudGroup{
+			CloudGroup: &tcloudidentityv1.CloudGroupSpec{},
+		}
 	}
 	return out
 }

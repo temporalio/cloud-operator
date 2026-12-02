@@ -24,8 +24,10 @@ type User struct {
 	metav1.ObjectMeta `json:"metadata,omitempty"`
 
 	// Spec defines the desired state of the User.
-	// +required
-	Spec UserSpec `json:"spec"`
+	// A CR that adopts an existing User can leave it out, and adopting fills
+	// it in from Temporal Cloud.
+	// +optional
+	Spec UserSpec `json:"spec,omitzero"`
 	// Status describes the current status of the User.
 	// +optional
 	Status UserStatus `json:"status,omitempty"`

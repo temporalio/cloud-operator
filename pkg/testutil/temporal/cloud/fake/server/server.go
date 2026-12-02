@@ -42,6 +42,15 @@ type fakeServer struct {
 	getUserFunc    GetUserFunc
 	updateUserFunc UpdateUserFunc
 	deleteUserFunc DeleteUserFunc
+
+	createUserGroupFunc CreateUserGroupFunc
+	getUserGroupFunc    GetUserGroupFunc
+	updateUserGroupFunc UpdateUserGroupFunc
+	deleteUserGroupFunc DeleteUserGroupFunc
+
+	addUserGroupMemberFunc    AddUserGroupMemberFunc
+	removeUserGroupMemberFunc RemoveUserGroupMemberFunc
+	getUserGroupMembersFunc   GetUserGroupMembersFunc
 }
 
 // HostPort returns the address of the TCP localhost port that the fake server
