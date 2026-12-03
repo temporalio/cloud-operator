@@ -18,6 +18,22 @@ BUILD_VERSION_PKG ?= $(VERSION_PKG)
 
 BUILD_CONTAINER_IMAGE ?= temporalio/cloud-operator
 
+BUILD_ARCH ?= $(shell go env GOARCH)
+GORELEASER_IMAGE ?= temporalio/cloud-operator
+
+BUILD_GOTOOLCHAIN ?= go$(shell go list -m -f '{{.GoVersion}}')
+
+GORELEASER ?= $(BIN_DIR)/goreleaser
+GORELEASER_VERSION ?= v2.11.2
+$(GORELEASER): | $(BIN_DIR)
+	@echo -n "installing goreleaser@$(GORELEASER_VERSION) ... "
+	@$(call go-install-tool,$(GORELEASER),github.com/goreleaser/goreleaser/v2,$(GORELEASER_VERSION))
+	@echo "ok."
+
+.PHONY: goreleaser-version
+goreleaser-version:
+	@echo "$(GORELEASER_VERSION)"
+
 ##@ Build binaries and container images
 
 .PHONY: build-all
@@ -37,18 +53,13 @@ build-cloud-operator: | $(BUILD_DIR) ## Build cloud-operator binary.
 build-image: build-cloud-operator-image ## Build all container images.
 
 .PHONY: build-cloud-operator-image
-build-cloud-operator-image: ## Build cloud-operator container image.
-	@echo -n "building cloud-operator container image ($(BUILD_GIT_VERSION)) ... "
-	@$(CONTAINER_TOOL) build --quiet \
-	   -t "$(BUILD_CONTAINER_IMAGE):$(BUILD_GIT_VERSION)" \
-	   -f Dockerfile \
-	   --build-arg VERSION_PKG="$(BUILD_VERSION_PKG)" \
-	   --build-arg GIT_VERSION="$(BUILD_GIT_VERSION)" \
-	   --build-arg GIT_COMMIT="$(BUILD_GIT_COMMIT)" \
-	   --build-arg BUILD_DATE="$(BUILD_DATE)" \
-	   .
-	@echo "ok."
+build-cloud-operator-image: build-image-snapshot ## Build cloud-operator container image.
+	@$(CONTAINER_TOOL) tag "$(GORELEASER_IMAGE):$(BUILD_GIT_VERSION)-$(BUILD_ARCH)" "$(BUILD_CONTAINER_IMAGE):$(BUILD_GIT_VERSION)"
+
+.PHONY: build-image-snapshot
+build-image-snapshot: $(GORELEASER) ## Build cloud-operator binaries and container images for all architectures.
+	@GOTOOLCHAIN="$(BUILD_GOTOOLCHAIN)" GORELEASER_CURRENT_TAG="$(BUILD_GIT_VERSION)" "$(GORELEASER)" release --snapshot --clean
 
 .PHONY: build-clean
 build-clean: ## Removes all temporary build artifacts.
-	@rm -rf build/
+	@rm -rf build/ dist/

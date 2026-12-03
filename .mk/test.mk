@@ -55,17 +55,8 @@ test-cluster-load-image: $(KIND) test-build-cloud-operator-image ## Load all ima
 test-cluster-reset: test-cluster-delete test-cluster-create test-cluster-load-image ## Reset the test cluster entirely.
 
 .PHONY: test-build-cloud-operator-image
-test-build-cloud-operator-image: ## Build cloud-operator container image for use in test cluster.
-	@echo -n "building cloud-operator container image for test cluster ($(BUILD_GIT_VERSION)) ... "
-	@$(CONTAINER_TOOL) build --quiet \
-	   -t "$(TEST_CONTAINER_IMAGE):$(BUILD_GIT_VERSION)" \
-	   -f Dockerfile \
-	   --build-arg VERSION_PKG="$(BUILD_VERSION_PKG)" \
-	   --build-arg GIT_VERSION="$(BUILD_GIT_VERSION)" \
-	   --build-arg GIT_COMMIT="$(BUILD_GIT_COMMIT)" \
-	   --build-arg BUILD_DATE="$(BUILD_DATE)" \
-	   . >/dev/null 2>&1
-	@echo "ok."
+test-build-cloud-operator-image: build-image-snapshot ## Build cloud-operator container image for use in test cluster.
+	@$(CONTAINER_TOOL) tag "$(GORELEASER_IMAGE):$(BUILD_GIT_VERSION)-$(BUILD_ARCH)" "$(TEST_CONTAINER_IMAGE):$(BUILD_GIT_VERSION)"
 
 .PHONY: test-deploy
 test-deploy: $(TEST_BUILD_DIR) $(KUSTOMIZE) test-clean-build ## Install temporal-cloud-operator artifacts to the test cluster.

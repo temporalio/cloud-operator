@@ -48,7 +48,7 @@ dockers:
     goarch: amd64
     image_templates:
       - "temporalio/cloud-operator:{{ .Tag }}-amd64"
-    dockerfile: Dockerfile.goreleaser
+    dockerfile: Dockerfile
     use: buildx
     build_flag_templates:
       - --platform=linux/amd64
@@ -70,7 +70,7 @@ dockers:
     goarch: arm64
     image_templates:
       - "temporalio/cloud-operator:{{ .Tag }}-arm64"
-    dockerfile: Dockerfile.goreleaser
+    dockerfile: Dockerfile
     use: buildx
     build_flag_templates:
       - --platform=linux/arm64
