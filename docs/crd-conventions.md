@@ -98,5 +98,5 @@ status:
 
 ## References
 
-- [Temporal Cloud Ops API reference](https://saas-api.tmprl.cloud/docs/httpapi.html)
+- [Temporal Cloud Ops API reference](https://cloud-api.docs.temporal.io/http/)
 - [Cloud API protobuf source](https://github.com/temporalio/cloud-api/tree/main/temporal/api/cloud)
