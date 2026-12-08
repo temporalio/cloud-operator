@@ -1,0 +1,334 @@
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.21.0
+  name: connectivityrules.cloud.temporal.io
+spec:
+  group: cloud.temporal.io
+  names:
+    kind: ConnectivityRule
+    listKind: ConnectivityRuleList
+    plural: connectivityrules
+    singular: connectivityrule
+  scope: Namespaced
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .status.resource.id
+      name: ID
+      type: string
+    - jsonPath: .spec.private.region
+      name: Region
+      type: string
+    - jsonPath: .status.resource.state
+      name: State
+      type: string
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: |-
+          ConnectivityRule represents an instance of a Temporal Cloud Connectivity
+          Rule. A Connectivity Rule controls whether clients reach the Namespaces it
+          is applied to over the public internet or only from a private network.
+
+          Temporal Cloud gives a Connectivity Rule no name, so the CR's metadata.name
+          is local to Kubernetes and is not sent to Temporal Cloud.
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: |-
+              Spec defines the desired state of the Connectivity Rule. It cannot be
+              changed after creation, because Temporal Cloud cannot update a
+              Connectivity Rule.
+              A CR that adopts an existing Connectivity Rule can leave it out, and
+              adopting fills it in from Temporal Cloud.
+            properties:
+              private:
+                description: |-
+                  Private makes this a rule that allows access to Namespaces only from a
+                  specific private network endpoint.
+                  Maps to Temporal Cloud proto `ConnectivityRuleSpec.private_rule`.
+                properties:
+                  azurePEResourceID:
+                    description: |-
+                      AzurePEResourceID is the Azure Resource Manager ID of the Azure Private
+                      Endpoint, such as
+                      /subscriptions/{subscription}/resourceGroups/{group}/providers/Microsoft.Network/privateEndpoints/{name}.
+                      Required for an Azure region, and only allowed for one.
+                      Maps to Temporal Cloud proto `PrivateConnectivityRule.azure_pe_resource_id`.
+                    maxLength: 1024
+                    type: string
+                    x-kubernetes-validations:
+                    - message: azurePEResourceID must be an Azure Private Endpoint
+                        resource ID such as /subscriptions/{subscription}/resourceGroups/{group}/providers/Microsoft.Network/privateEndpoints/{name}
+                      rule: self.matches('(?i)^/subscriptions/[^/]+/resourceGroups/[^/]+/providers/Microsoft\\.Network/privateEndpoints/[^/]+$')
+                  connectionID:
+                    description: |-
+                      ConnectionID identifies the private endpoint that clients connect from.
+                      For AWS it is the VPC endpoint ID, such as vpce-0123456789abcdef0. For
+                      GCP it is the numeric Private Service Connect connection ID. For Azure
+                      it must be left out.
+                      Maps to Temporal Cloud proto `PrivateConnectivityRule.connection_id`.
+                    maxLength: 128
+                    minLength: 1
+                    type: string
+                  gcpProjectID:
+                    description: |-
+                      GCPProjectID is the ID of the GCP project that the Private Service
+                      Connect endpoint is in. Required for a GCP region, and only allowed for
+                      one.
+                      Maps to Temporal Cloud proto `PrivateConnectivityRule.gcp_project_id`.
+                    pattern: ^[a-z][a-z0-9-]{4,28}[a-z0-9]$
+                    type: string
+                  region:
+                    description: |-
+                      Region is the Temporal Cloud region of the Connectivity Rule, such as
+                      aws-us-west-2, gcp-us-central1 or azure-eastus. It should be the region
+                      of the Namespaces the rule is applied to.
+                      Maps to Temporal Cloud proto `PrivateConnectivityRule.region`.
+                    maxLength: 64
+                    pattern: ^(aws|gcp|azure)-[a-z0-9-]+$
+                    type: string
+                required:
+                - region
+                type: object
+                x-kubernetes-validations:
+                - fieldPath: .connectionID
+                  message: connectionID must be a VPC endpoint ID such as vpce-0123456789abcdef0
+                    for an AWS region
+                  rule: '!self.region.startsWith(''aws-'') || (has(self.connectionID)
+                    && self.connectionID.matches(''^vpce-[0-9a-f]+$''))'
+                - fieldPath: .connectionID
+                  message: connectionID must be a numeric Private Service Connect
+                    connection ID for a GCP region
+                  rule: '!self.region.startsWith(''gcp-'') || (has(self.connectionID)
+                    && self.connectionID.matches(''^[0-9]+$''))'
+                - fieldPath: .gcpProjectID
+                  message: gcpProjectID is required for a GCP region
+                  rule: '!self.region.startsWith(''gcp-'') || has(self.gcpProjectID)'
+                - fieldPath: .gcpProjectID
+                  message: gcpProjectID can only be set for a GCP region
+                  rule: '!has(self.gcpProjectID) || self.region.startsWith(''gcp-'')'
+                - fieldPath: .azurePEResourceID
+                  message: azurePEResourceID is required for an Azure region
+                  rule: '!self.region.startsWith(''azure-'') || has(self.azurePEResourceID)'
+                - fieldPath: .connectionID
+                  message: connectionID cannot be set for an Azure region, because
+                    Temporal Cloud sets it
+                  rule: '!self.region.startsWith(''azure-'') || !has(self.connectionID)'
+                - fieldPath: .azurePEResourceID
+                  message: azurePEResourceID can only be set for an Azure region
+                  rule: '!has(self.azurePEResourceID) || self.region.startsWith(''azure-'')'
+              project:
+                description: |-
+                  Project is the Project the Connectivity Rule belongs to. It contains
+                  *either* a Temporal Cloud Project identifier string *or* a reference to
+                  a cloud.temporal.io/Project. If it is not set, the Connectivity Rule is
+                  created in the account's default Project.
+                  Maps to Temporal Cloud proto `CreateConnectivityRuleRequest.project_id`.
+                properties:
+                  id:
+                    description: ID is the Temporal Cloud resource identifier.
+                    type: string
+                  ref:
+                    description: Ref is an optional field that points at a cloud.temporal.io
+                      custom resource
+                    properties:
+                      name:
+                        description: Name is the name of the custom resource.
+                        type: string
+                      namespace:
+                        description: |-
+                          Namespace contains the optional Kubernetes Namespace in which to find
+                          the custom resource. If empty, the Kubernetes Namespace containing the
+                          referring object is used.
+                        type: string
+                    required:
+                    - name
+                    type: object
+                type: object
+                x-kubernetes-validations:
+                - message: exactly one of ref or id must be set
+                  rule: has(self.ref) != has(self.id)
+              public:
+                description: |-
+                  Public makes this a rule that allows access to Namespaces over the
+                  public internet.
+                  Maps to Temporal Cloud proto `ConnectivityRuleSpec.public_rule`.
+                properties:
+                  enableStableIPs:
+                    description: |-
+                      EnableStableIPs connects Namespaces through a predictable set of IP
+                      addresses on the public internet.
+                      Maps to Temporal Cloud proto `PublicConnectivityRule.enable_stable_ips`.
+                    type: boolean
+                type: object
+            type: object
+            x-kubernetes-validations:
+            - message: exactly one of public or private must be set
+              rule: has(self.public) != has(self.private)
+            - message: spec cannot be changed after creation, because Temporal Cloud
+                cannot update a Connectivity Rule. Create a new ConnectivityRule instead
+              rule: self == oldSelf
+          status:
+            description: Status describes the current status of the Connectivity Rule.
+            properties:
+              conditions:
+                description: Conditions is the collection of Conditions associated
+                  with the resource.
+                items:
+                  description: Condition contains details for one aspect of the current
+                    state of this API Resource.
+                  properties:
+                    lastTransitionTime:
+                      description: |-
+                        lastTransitionTime is the last time the condition transitioned from one status to another.
+                        This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      format: date-time
+                      type: string
+                    message:
+                      description: |-
+                        message is a human readable message indicating details about the transition.
+                        This may be an empty string.
+                      maxLength: 32768
+                      type: string
+                    observedGeneration:
+                      description: |-
+                        observedGeneration represents the .metadata.generation that the condition was set based upon.
+                        For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date
+                        with respect to the current state of the instance.
+                      format: int64
+                      minimum: 0
+                      type: integer
+                    reason:
+                      description: |-
+                        reason contains a programmatic identifier indicating the reason for the condition's last transition.
+                        Producers of specific condition types may define expected values and meanings for this field,
+                        and whether the values are considered a guaranteed API.
+                        The value should be a CamelCase string.
+                        This field may not be empty.
+                      maxLength: 1024
+                      minLength: 1
+                      pattern: ^[A-Za-z]([A-Za-z0-9_,:]*[A-Za-z0-9_])?$
+                      type: string
+                    status:
+                      description: status of the condition, one of True, False, Unknown.
+                      enum:
+                      - "True"
+                      - "False"
+                      - Unknown
+                      type: string
+                    type:
+                      description: type of condition in CamelCase or in foo.example.com/CamelCase.
+                      maxLength: 316
+                      pattern: ^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?(([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9])$
+                      type: string
+                  required:
+                  - lastTransitionTime
+                  - message
+                  - reason
+                  - status
+                  - type
+                  type: object
+                type: array
+                x-kubernetes-list-map-keys:
+                - type
+                x-kubernetes-list-type: map
+              references:
+                description: References contains the Temporal Cloud IDs of related
+                  resources.
+                properties:
+                  project:
+                    description: |-
+                      Project is the Temporal Cloud ID of the Project that contains the
+                      Connectivity Rule.
+                      Maps to Temporal Cloud proto `ConnectivityRule.project_id`.
+                    type: string
+                type: object
+              resource:
+                description: |-
+                  Resource contains common information about the Temporal Cloud resource
+                  that this CR represents. Temporal Cloud does not report a last modified
+                  time for Connectivity Rules, so lastModifiedTime is never set.
+                properties:
+                  asyncOperationID:
+                    description: |-
+                      asyncOperationID is an optional field that contains the ID of the last
+                      async operation on this resource that was NOT in a terminal state
+                      (FAILED, COMPLETED, FULFILLED,REJECTED) when this reconcile loop
+                      executed.
+
+                      The reconciler removes this field when it determines the operation has
+                      reached a terminal state.
+
+                      Maps to Temporal Cloud proto `async_operation_id`.
+                    type: string
+                  createdTime:
+                    description: |-
+                      CreatedTime is when the resource was created in Temporal Cloud.
+                      Maps to Temporal Cloud proto `created_time`.
+                    format: date-time
+                    type: string
+                  id:
+                    description: |-
+                      ID is the identifier Temporal Cloud uses for the resource. Not set for
+                      resources that Temporal Cloud identifies by name.
+                      Maps to Temporal Cloud proto `id`, or `Namespace.namespace` for
+                      Namespaces.
+                    type: string
+                  lastModifiedTime:
+                    description: |-
+                      LastModifiedTime is when the resource was last modified in Temporal
+                      Cloud.
+                      Maps to Temporal Cloud proto `last_modified_time`.
+                    format: date-time
+                    type: string
+                  state:
+                    description: |-
+                      State is the state of the resource in Temporal Cloud.
+                      Maps to Temporal Cloud proto `state`.
+                    enum:
+                    - Activating
+                    - ActivationFailed
+                    - Active
+                    - Updating
+                    - UpdateFailed
+                    - Deleting
+                    - DeleteFailed
+                    - Deleted
+                    - Suspended
+                    - Expired
+                    type: string
+                  version:
+                    description: |-
+                      Version is the version of the resource in Temporal Cloud. It is
+                      sent with each update and delete request.
+                      Maps to Temporal Cloud proto `resource_version`.
+                    type: string
+                type: object
+            type: object
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}

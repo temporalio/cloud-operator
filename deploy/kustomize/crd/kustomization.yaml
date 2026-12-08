@@ -10,6 +10,7 @@ resources:
 - bases/cloud.temporal.io_apikeys.yaml
 - bases/cloud.temporal.io_users.yaml
 - bases/cloud.temporal.io_usergroups.yaml
+- bases/cloud.temporal.io_connectivityrules.yaml
 # +kubebuilder:scaffold:crdkustomizeresource
 
 patches:

@@ -52,6 +52,8 @@ func addKnownTypes(scheme *runtime.Scheme) error {
 		&ClusterConnectionList{},
 		&Connection{},
 		&ConnectionList{},
+		&ConnectivityRule{},
+		&ConnectivityRuleList{},
 		&Namespace{},
 		&NamespaceList{},
 		&Project{},
