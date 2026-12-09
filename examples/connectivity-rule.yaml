@@ -1,0 +1,55 @@
+# An example Temporal Cloud Connectivity Rule that lets clients reach
+# Namespaces only through an AWS PrivateLink VPC endpoint. To create it, run:
+#
+#   kubectl apply -n <kubernetes-namespace> -f examples/connectivity-rule.yaml
+#
+# Temporal Cloud gives a Connectivity Rule no name, so metadata.name is only
+# used in Kubernetes. The spec cannot be changed after creation, because
+# Temporal Cloud cannot update a Connectivity Rule. To change it, create a new
+# ConnectivityRule and delete this one.
+#
+# A rule takes effect once a Namespace lists its ID in
+# spec.connectivityRuleIDs. To get the ID after the rule is Active, run:
+#
+#   kubectl get connectivityrule payments-vpce -n <kubernetes-namespace> \
+#     -o jsonpath='{.status.resource.id}'
+#
+# To list all spec fields, run:
+#
+#   kubectl explain connectivityrules.spec --api-version=cloud.temporal.io/v1alpha1
+apiVersion: cloud.temporal.io/v1alpha1
+kind: ConnectivityRule
+metadata:
+  name: payments-vpce
+spec:
+  # The project to create the rule in. If not set, the account's default
+  # project is used. To use a cloud.temporal.io/Project instead of an ID,
+  # replace id with:
+  #   ref:
+  #     name: <project-cr-name>
+  # project:
+  #   id: <project-id>
+  #
+  # Set exactly one of public or private. A public rule allows access over the
+  # public internet:
+  #
+  #   public:
+  #     enableStableIPs: true
+  private:
+    # The region of the Namespaces the rule is applied to.
+    region: aws-us-west-2
+    # The ID of the VPC endpoint that clients connect from.
+    connectionID: vpce-0123456789abcdef0
+    #
+    # For a GCP region, set the numeric Private Service Connect connection ID
+    # and the GCP project that the endpoint is in:
+    #
+    #   region: gcp-us-central1
+    #   connectionID: "1234567890123456789"
+    #   gcpProjectID: my-gcp-project
+    #
+    # For an Azure region, set the Private Endpoint's resource ID and leave
+    # connectionID out, because Temporal Cloud sets it:
+    #
+    #   region: azure-eastus
+    #   azurePEResourceID: /subscriptions/<subscription>/resourceGroups/<group>/providers/Microsoft.Network/privateEndpoints/<name>

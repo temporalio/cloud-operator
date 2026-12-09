@@ -1,0 +1,7 @@
+apiVersion: cloud.temporal.io/v1alpha1
+kind: ConnectivityRule
+metadata:
+  name: azure-without-pe-resource-id
+spec:
+  private:
+    region: azure-eastus

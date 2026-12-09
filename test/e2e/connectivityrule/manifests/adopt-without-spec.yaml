@@ -1,0 +1,8 @@
+# Adopts an existing rule, so it can leave spec out.
+apiVersion: cloud.temporal.io/v1alpha1
+kind: ConnectivityRule
+metadata:
+  name: adopt-without-spec
+  annotations:
+    cloud.temporal.io/adoption-policy: adopt
+    cloud.temporal.io/resource-id: rule-1
