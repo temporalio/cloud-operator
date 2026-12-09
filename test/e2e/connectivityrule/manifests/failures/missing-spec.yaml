@@ -1,0 +1,4 @@
+apiVersion: cloud.temporal.io/v1alpha1
+kind: ConnectivityRule
+metadata:
+  name: missing-spec

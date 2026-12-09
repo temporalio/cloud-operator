@@ -1,0 +1,222 @@
+name: connectivityrule-validation
+description: |
+  Checks that the ConnectivityRule CRD accepts valid ConnectivityRule
+  manifests and rejects invalid ones.
+
+  Create cases apply one manifest per case from manifests/failures/, each
+  invalid in exactly one way. Update cases replace a stored ConnectivityRule
+  with a manifest from manifests/updates/. See the comment above the update
+  cases.
+
+depends:
+  - name: kubectl
+
+defaults:
+  kube:
+    namespace: $TEST_USER_NAMESPACE
+
+tests:
+ - name: ensure-empty-test-namespace
+   kube.get: connectivityrules.cloud.temporal.io
+   require:
+     len: 0
+
+ # Valid manifests
+ - name: accept-minimal-manifest
+   kube.apply: manifests/minimal.yaml
+
+ - name: accept-gcp-private-rule
+   kube.apply: manifests/gcp-private.yaml
+
+ - name: accept-azure-private-rule
+   kube.apply: manifests/azure-private.yaml
+
+ - name: apply-example
+   kube.apply: ../../../examples/connectivity-rule.yaml
+
+ - name: check-example-spec
+   kube.get: connectivityrules.cloud.temporal.io/payments-vpce
+   assert:
+     matches:
+       spec:
+         private:
+           region: aws-us-west-2
+           connectionID: vpce-0123456789abcdef0
+
+ # Required fields
+ - name: reject-missing-spec
+   exec: kubectl apply -n $TEST_USER_NAMESPACE -f manifests/failures/missing-spec.yaml
+   assert:
+     exit-code: 1
+     err:
+       contains: "spec: Required value"
+
+ - name: reject-missing-region
+   exec: kubectl apply -n $TEST_USER_NAMESPACE -f manifests/failures/missing-region.yaml
+   assert:
+     exit-code: 1
+     err:
+       contains: "spec.private.region: Required value"
+
+ # One-of rules
+ - name: reject-both-public-and-private
+   exec: kubectl apply -n $TEST_USER_NAMESPACE -f manifests/failures/both-public-and-private.yaml
+   assert:
+     exit-code: 1
+     err:
+       contains: exactly one of public or private must be set
+
+ - name: reject-neither-public-nor-private
+   exec: kubectl apply -n $TEST_USER_NAMESPACE -f manifests/failures/neither-public-nor-private.yaml
+   assert:
+     exit-code: 1
+     err:
+       contains: exactly one of public or private must be set
+
+ - name: reject-project-ref-and-id
+   exec: kubectl apply -n $TEST_USER_NAMESPACE -f manifests/failures/project-ref-and-id.yaml
+   assert:
+     exit-code: 1
+     err:
+       contains: "spec.project: Invalid value: exactly one of ref or id must be set"
+
+ # Region and the fields each cloud needs
+ - name: reject-unknown-cloud
+   exec: kubectl apply -n $TEST_USER_NAMESPACE -f manifests/failures/unknown-cloud.yaml
+   assert:
+     exit-code: 1
+     err:
+       contains: spec.private.region in body should match
+
+ - name: reject-aws-without-connection-id
+   exec: kubectl apply -n $TEST_USER_NAMESPACE -f manifests/failures/aws-without-connection-id.yaml
+   assert:
+     exit-code: 1
+     err:
+       contains: "spec.private.connectionID: Invalid value: connectionID must be a VPC endpoint ID"
+
+ - name: reject-aws-invalid-connection-id
+   exec: kubectl apply -n $TEST_USER_NAMESPACE -f manifests/failures/aws-invalid-connection-id.yaml
+   assert:
+     exit-code: 1
+     err:
+       contains: "spec.private.connectionID: Invalid value: connectionID must be a VPC endpoint ID"
+
+ - name: reject-aws-with-gcp-project-id
+   exec: kubectl apply -n $TEST_USER_NAMESPACE -f manifests/failures/aws-with-gcp-project-id.yaml
+   assert:
+     exit-code: 1
+     err:
+       contains: gcpProjectID can only be set for a GCP region
+
+ - name: reject-aws-with-azure-pe-resource-id
+   exec: kubectl apply -n $TEST_USER_NAMESPACE -f manifests/failures/aws-with-azure-pe-resource-id.yaml
+   assert:
+     exit-code: 1
+     err:
+       contains: azurePEResourceID can only be set for an Azure region
+
+ - name: reject-gcp-invalid-connection-id
+   exec: kubectl apply -n $TEST_USER_NAMESPACE -f manifests/failures/gcp-invalid-connection-id.yaml
+   assert:
+     exit-code: 1
+     err:
+       contains: connectionID must be a numeric Private Service Connect connection ID
+
+ - name: reject-gcp-without-project-id
+   exec: kubectl apply -n $TEST_USER_NAMESPACE -f manifests/failures/gcp-without-project-id.yaml
+   assert:
+     exit-code: 1
+     err:
+       contains: gcpProjectID is required for a GCP region
+
+ - name: reject-gcp-invalid-project-id
+   exec: kubectl apply -n $TEST_USER_NAMESPACE -f manifests/failures/gcp-invalid-project-id.yaml
+   assert:
+     exit-code: 1
+     err:
+       contains: spec.private.gcpProjectID in body should match
+
+ - name: reject-azure-without-pe-resource-id
+   exec: kubectl apply -n $TEST_USER_NAMESPACE -f manifests/failures/azure-without-pe-resource-id.yaml
+   assert:
+     exit-code: 1
+     err:
+       contains: azurePEResourceID is required for an Azure region
+
+ - name: reject-azure-with-connection-id
+   exec: kubectl apply -n $TEST_USER_NAMESPACE -f manifests/failures/azure-with-connection-id.yaml
+   assert:
+     exit-code: 1
+     err:
+       contains: connectionID cannot be set for an Azure region
+
+ - name: reject-azure-invalid-pe-resource-id
+   exec: kubectl apply -n $TEST_USER_NAMESPACE -f manifests/failures/azure-invalid-pe-resource-id.yaml
+   assert:
+     exit-code: 1
+     err:
+       contains: azurePEResourceID must be an Azure Private Endpoint resource ID
+
+ # Updates
+ #
+ # Each update case replaces a stored ConnectivityRule with a manifest from
+ # manifests/updates/ that changes exactly one thing. Temporal Cloud can't
+ # update a rule, so any change to the spec is rejected.
+ #
+ - name: reject-changing-public-rule
+   exec: kubectl replace -n $TEST_USER_NAMESPACE -f manifests/updates/change-public-rule.yaml
+   assert:
+     exit-code: 1
+     err:
+       contains: spec cannot be changed after creation
+
+ - name: reject-adding-project
+   exec: kubectl replace -n $TEST_USER_NAMESPACE -f manifests/updates/add-project.yaml
+   assert:
+     exit-code: 1
+     err:
+       contains: spec cannot be changed after creation
+
+ - name: reject-public-to-private
+   exec: kubectl replace -n $TEST_USER_NAMESPACE -f manifests/updates/public-to-private.yaml
+   assert:
+     exit-code: 1
+     err:
+       contains: spec cannot be changed after creation
+
+ # Adopting fills in a spec that the CR left out, so adding the spec to an
+ # adopt CR must be allowed.
+ - name: accept-adopt-without-spec
+   kube.apply: manifests/adopt-without-spec.yaml
+
+ - name: accept-adopt-filling-spec
+   exec: kubectl replace -n $TEST_USER_NAMESPACE -f manifests/updates/adopt-fill-spec.yaml
+
+ - name: check-adopt-spec-filled
+   kube.get: connectivityrules.cloud.temporal.io/adopt-without-spec
+   assert:
+     matches:
+       spec:
+         public:
+           enableStableIPs: true
+
+ - name: delete-minimal-manifest
+   kube.delete: connectivityrules.cloud.temporal.io/minimal
+
+ - name: delete-gcp-private-rule
+   kube.delete: connectivityrules.cloud.temporal.io/gcp-private
+
+ - name: delete-azure-private-rule
+   kube.delete: connectivityrules.cloud.temporal.io/azure-private
+
+ - name: delete-example
+   kube.delete: connectivityrules.cloud.temporal.io/payments-vpce
+
+ - name: delete-adopt-without-spec
+   kube.delete: connectivityrules.cloud.temporal.io/adopt-without-spec
+
+ - name: ensure-connectivity-rules-deleted
+   kube.get: connectivityrules.cloud.temporal.io
+   assert:
+     len: 0

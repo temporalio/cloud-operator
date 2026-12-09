@@ -1,0 +1,7 @@
+apiVersion: cloud.temporal.io/v1alpha1
+kind: ConnectivityRule
+metadata:
+  name: missing-region
+spec:
+  private:
+    connectionID: vpce-0123456789abcdef0

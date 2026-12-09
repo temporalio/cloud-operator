@@ -91,7 +91,7 @@ test-e2e-install: $(GDT) ## Test that expected artifacts are all present in test
 	@$(GDT) $(TEST_GDT_ARGS) run test/install/check.yaml
 
 .PHONY: test-e2e-resource
-test-e2e-resource: test-e2e-namespace ## Run end to end tests for all ressources managed by temporal-cloud-operator.
+test-e2e-resource: test-e2e-namespace test-e2e-connectivityrule ## Run end to end tests for all ressources managed by temporal-cloud-operator.
 
 .PHONY: test-e2e-namespace
 test-e2e-namespace: $(GDT) test-e2e-namespace-resource test-e2e-namespace-validation ## Test handling Temporal Cloud Namespace resources by the temporal-cloud-operator.
@@ -103,3 +103,10 @@ test-e2e-namespace-resource: $(GDT) ## Test lifecycle management of Temporal Clo
 .PHONY: test-e2e-namespace-validation
 test-e2e-namespace-validation: $(GDT) ## Test that the Namespace CRD accepts valid and rejects invalid Namespace manifests.
 	@TEST_USER_NAMESPACE=tco-e2e-validation $(GDT) $(TEST_GDT_ARGS) run test/e2e/namespace/validation.yaml
+
+.PHONY: test-e2e-connectivityrule
+test-e2e-connectivityrule: $(GDT) test-e2e-connectivityrule-validation ## Test handling Temporal Cloud Connectivity Rule resources by the temporal-cloud-operator.
+
+.PHONY: test-e2e-connectivityrule-validation
+test-e2e-connectivityrule-validation: $(GDT) ## Test that the ConnectivityRule CRD accepts valid and rejects invalid ConnectivityRule manifests.
+	@TEST_USER_NAMESPACE=tco-e2e-validation $(GDT) $(TEST_GDT_ARGS) run test/e2e/connectivityrule/validation.yaml

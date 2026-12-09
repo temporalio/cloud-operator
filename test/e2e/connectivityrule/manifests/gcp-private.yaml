@@ -1,0 +1,9 @@
+apiVersion: cloud.temporal.io/v1alpha1
+kind: ConnectivityRule
+metadata:
+  name: gcp-private
+spec:
+  private:
+    region: gcp-us-central1
+    connectionID: "1234567890123456789"
+    gcpProjectID: my-gcp-project

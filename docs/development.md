@@ -221,6 +221,13 @@ manifests, including `examples/namespace.yaml`, and rejects invalid ones at
 make test-e2e-namespace-validation
 ```
 
+To run the same checks for the ConnectivityRule CRD, including
+`examples/connectivity-rule.yaml`:
+
+```
+make test-e2e-connectivityrule-validation
+```
+
 #### Tests against Temporal Cloud
 
 These need the [Temporal Cloud test account](#temporal-cloud-test-account). To

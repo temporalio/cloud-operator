@@ -1,0 +1,8 @@
+apiVersion: cloud.temporal.io/v1alpha1
+kind: ConnectivityRule
+metadata:
+  name: unknown-cloud
+spec:
+  private:
+    region: oci-us-ashburn-1
+    connectionID: ocid1
