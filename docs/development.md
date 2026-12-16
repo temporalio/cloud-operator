@@ -222,7 +222,8 @@ make test-e2e-namespace-validation
 ```
 
 To run the same checks for the ConnectivityRule CRD, including
-`examples/connectivity-rule.yaml`:
+`examples/connectivity-rule-aws.yaml`, `examples/connectivity-rule-gcp.yaml` and
+`examples/connectivity-rule-azure.yaml`:
 
 ```
 make test-e2e-connectivityrule-validation

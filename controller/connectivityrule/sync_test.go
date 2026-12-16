@@ -277,7 +277,7 @@ func TestReconciler_ResourceSync_Existing(t *testing.T) {
 			desired: otherConnection,
 			latest:  fromCloud(otherConnection, active),
 			expKind: kindTerminal,
-			expErr: `tcloud connectivity rule "rule-1" is a private rule in region "aws-us-west-2" ` +
+			expErr: `tcloud connectivity rule "rule-1": Temporal Cloud reports a private rule in region "aws-us-west-2" ` +
 				`with connectionID "vpce-0123456789abcdef0" but the spec is a private rule in region ` +
 				`"aws-us-west-2" with connectionID "vpce-0fedcba9876543210"`,
 		},
@@ -294,7 +294,7 @@ func TestReconciler_ResourceSync_Existing(t *testing.T) {
 			latest:   inOtherProject,
 			kubeObjs: []runtime.Object{referencedProject(cloudcommon.ResourceStateActive)},
 			expKind:  kindTerminal,
-			expErr:   `is in project "p-other" but spec.project is "p-orders"`,
+			expErr:   `Temporal Cloud reports project "p-other" but spec.project is "p-orders"`,
 		},
 		{
 			name:    "fail if the rule failed to activate",
@@ -379,14 +379,14 @@ func TestReconciler_ResourceSync_Adopt(t *testing.T) {
 			desired: otherSpec,
 			latest:  found(otherSpec, cloudRule(active)),
 			expKind: kindTerminal,
-			expErr:  `can't adopt tcloud connectivity rule "rule-1", which is a private rule in region "aws-us-west-2"`,
+			expErr:  `can't adopt tcloud connectivity rule "rule-1": Temporal Cloud reports a private rule in region "aws-us-west-2"`,
 		},
 		{
 			name:    "fail if the found rule is in another project",
 			desired: withOtherProject,
 			latest:  found(withOtherProject, cloudRule(active)),
 			expKind: kindTerminal,
-			expErr:  `which is in project "p-orders" but spec.project is "p-other"`,
+			expErr:  `Temporal Cloud reports project "p-orders" but spec.project is "p-other"`,
 		},
 		{
 			name:    "fail if the found rule is being deleted",

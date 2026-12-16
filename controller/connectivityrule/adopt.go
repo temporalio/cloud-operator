@@ -19,7 +19,7 @@ func adoptCheck(
 		foundID := found.Status.Resource.ID
 
 		if msg, mismatch := projectMismatch(projectID, found); mismatch {
-			return fmt.Errorf("can't adopt tcloud connectivity rule %q, which %s", foundID, msg)
+			return fmt.Errorf("can't adopt tcloud connectivity rule %q: %s", foundID, msg)
 		}
 
 		// A spec always sets public or private, so neither being set means
@@ -30,7 +30,7 @@ func adoptCheck(
 		// Temporal Cloud can't update a rule, so the operator could never
 		// make a different spec match.
 		if msg, mismatch := specMismatch(desired.Spec, found.Spec); mismatch {
-			return fmt.Errorf("can't adopt tcloud connectivity rule %q, which %s", foundID, msg)
+			return fmt.Errorf("can't adopt tcloud connectivity rule %q: %s", foundID, msg)
 		}
 		return nil
 	}

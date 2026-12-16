@@ -179,7 +179,7 @@ func (r *Reconciler) checkConnectivityRule(
 	}
 	if msg, mismatch := projectMismatch(projectID, latest); mismatch {
 		return ctrlerrors.NewTerminalError(
-			fmt.Errorf("%w: tcloud connectivity rule %q %s", ctrlerrors.ErrResourceSync, resourceID, msg),
+			fmt.Errorf("%w: tcloud connectivity rule %q: %s", ctrlerrors.ErrResourceSync, resourceID, msg),
 		)
 	}
 
@@ -188,7 +188,7 @@ func (r *Reconciler) checkConnectivityRule(
 	if msg, mismatch := specMismatch(desired.Spec, latest.Spec); mismatch {
 		return ctrlerrors.NewTerminalError(
 			fmt.Errorf(
-				"%w: tcloud connectivity rule %q %s, delete this CR and create a new one",
+				"%w: tcloud connectivity rule %q: %s, delete this CR and create a new one",
 				ctrlerrors.ErrResourceSync, resourceID, msg,
 			),
 		)
@@ -226,7 +226,7 @@ func projectMismatch(projectID string, found *tcloudv1alpha1.ConnectivityRule) (
 	if projectID == "" || projectID == got {
 		return "", false
 	}
-	return fmt.Sprintf("is in project %q but spec.project is %q", got, projectID), true
+	return fmt.Sprintf("Temporal Cloud reports project %q but spec.project is %q", got, projectID), true
 }
 
 // specMismatch reports whether the spec that Temporal Cloud reports differs
@@ -236,7 +236,7 @@ func specMismatch(want, got tcloudv1alpha1.ConnectivityRuleSpec) (string, bool) 
 	if equality.Semantic.DeepEqual(want, got) {
 		return "", false
 	}
-	return fmt.Sprintf("is %s but the spec is %s", describe(got), describe(want)), true
+	return fmt.Sprintf("Temporal Cloud reports %s but the spec is %s", describe(got), describe(want)), true
 }
 
 // describe returns a short description of a rule's type and settings.

@@ -1,0 +1,34 @@
+# An example Temporal Cloud Connectivity Rule that lets clients reach
+# Namespaces only through a GCP Private Service Connect endpoint. To create it,
+# run:
+#
+#   kubectl apply -n <kubernetes-namespace> -f examples/connectivity-rule-gcp.yaml
+#
+# Temporal Cloud gives a Connectivity Rule no name, so metadata.name is only
+# used in Kubernetes. The spec cannot be changed after creation, because
+# Temporal Cloud cannot update a Connectivity Rule. To change it, create a new
+# ConnectivityRule and delete this one.
+#
+# A rule takes effect once a Namespace lists its ID in
+# spec.connectivityRuleIDs. To get the ID after the rule is Active, run:
+#
+#   kubectl get connectivityrule payments-psc -n <kubernetes-namespace> \
+#     -o jsonpath='{.status.resource.id}'
+#
+# For an AWS rule, a public rule or a project, see
+# examples/connectivity-rule-aws.yaml. To list all spec fields, run:
+#
+#   kubectl explain connectivityrules.spec --api-version=cloud.temporal.io/v1alpha1
+apiVersion: cloud.temporal.io/v1alpha1
+kind: ConnectivityRule
+metadata:
+  name: payments-psc
+spec:
+  private:
+    # The region of the Namespaces the rule is applied to.
+    region: gcp-us-central1
+    # The numeric ID of the Private Service Connect connection that clients
+    # connect from.
+    connectionID: "1234567890123456789"
+    # The GCP project that the Private Service Connect endpoint is in.
+    gcpProjectID: my-gcp-project

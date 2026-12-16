@@ -1,0 +1,31 @@
+# An example Temporal Cloud Connectivity Rule that lets clients reach
+# Namespaces only through an Azure Private Endpoint. To create it, run:
+#
+#   kubectl apply -n <kubernetes-namespace> -f examples/connectivity-rule-azure.yaml
+#
+# Temporal Cloud gives a Connectivity Rule no name, so metadata.name is only
+# used in Kubernetes. The spec cannot be changed after creation, because
+# Temporal Cloud cannot update a Connectivity Rule. To change it, create a new
+# ConnectivityRule and delete this one.
+#
+# A rule takes effect once a Namespace lists its ID in
+# spec.connectivityRuleIDs. To get the ID after the rule is Active, run:
+#
+#   kubectl get connectivityrule payments-pe -n <kubernetes-namespace> \
+#     -o jsonpath='{.status.resource.id}'
+#
+# For an AWS rule, a public rule or a project, see
+# examples/connectivity-rule-aws.yaml. To list all spec fields, run:
+#
+#   kubectl explain connectivityrules.spec --api-version=cloud.temporal.io/v1alpha1
+apiVersion: cloud.temporal.io/v1alpha1
+kind: ConnectivityRule
+metadata:
+  name: payments-pe
+spec:
+  private:
+    # The region of the Namespaces the rule is applied to.
+    region: azure-eastus
+    # The resource ID of the Private Endpoint that clients connect from. Leave
+    # connectionID out, because Temporal Cloud sets it.
+    azurePEResourceID: /subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/payments/providers/Microsoft.Network/privateEndpoints/payments-pe
