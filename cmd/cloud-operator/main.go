@@ -17,6 +17,7 @@ import (
 
 	tcloudv1alpha1 "github.com/temporalio/cloud-operator/api/cloud/v1alpha1"
 	ctrlapikey "github.com/temporalio/cloud-operator/controller/apikey"
+	ctrlconnectivityrule "github.com/temporalio/cloud-operator/controller/connectivityrule"
 	ctrlnamespace "github.com/temporalio/cloud-operator/controller/namespace"
 	ctrlproject "github.com/temporalio/cloud-operator/controller/project"
 	ctrlserviceaccount "github.com/temporalio/cloud-operator/controller/serviceaccount"
@@ -123,6 +124,11 @@ func main() {
 			base.WithDefaultCloudClient(*tcc),
 		),
 		ctrlusergroup.New(
+			cfg,
+			rootLogger,
+			base.WithDefaultCloudClient(*tcc),
+		),
+		ctrlconnectivityrule.New(
 			cfg,
 			rootLogger,
 			base.WithDefaultCloudClient(*tcc),

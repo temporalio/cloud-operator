@@ -1,0 +1,9 @@
+apiVersion: cloud.temporal.io/v1alpha1
+kind: ConnectivityRule
+metadata:
+  name: gcp-invalid-connection-id
+spec:
+  private:
+    region: gcp-us-central1
+    connectionID: vpce-0123456789abcdef0
+    gcpProjectID: my-gcp-project

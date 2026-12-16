@@ -16,6 +16,7 @@ rules:
   - cloud.temporal.io
   resources:
   - apikeys
+  - connectivityrules
   - namespaces
   - projects
   - serviceaccounts
@@ -33,6 +34,7 @@ rules:
   - cloud.temporal.io
   resources:
   - apikeys/finalizers
+  - connectivityrules/finalizers
   - namespaces/finalizers
   - projects/finalizers
   - serviceaccounts/finalizers
@@ -44,6 +46,7 @@ rules:
   - cloud.temporal.io
   resources:
   - apikeys/status
+  - connectivityrules/status
   - namespaces/status
   - projects/status
   - serviceaccounts/status

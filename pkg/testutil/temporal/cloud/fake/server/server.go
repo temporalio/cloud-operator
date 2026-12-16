@@ -32,6 +32,10 @@ type fakeServer struct {
 	updateApiKeyFunc UpdateApiKeyFunc
 	deleteApiKeyFunc DeleteApiKeyFunc
 
+	createConnectivityRuleFunc CreateConnectivityRuleFunc
+	getConnectivityRuleFunc    GetConnectivityRuleFunc
+	deleteConnectivityRuleFunc DeleteConnectivityRuleFunc
+
 	createProjectFunc CreateProjectFunc
 	getProjectFunc    GetProjectFunc
 	updateProjectFunc UpdateProjectFunc

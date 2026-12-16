@@ -1,0 +1,9 @@
+apiVersion: cloud.temporal.io/v1alpha1
+kind: ConnectivityRule
+metadata:
+  name: aws-with-azure-pe-resource-id
+spec:
+  private:
+    region: aws-us-west-2
+    connectionID: vpce-0123456789abcdef0
+    azurePEResourceID: /subscriptions/sub-1/resourceGroups/group-1/providers/Microsoft.Network/privateEndpoints/pe-1

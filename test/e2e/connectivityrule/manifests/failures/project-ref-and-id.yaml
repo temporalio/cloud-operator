@@ -1,0 +1,10 @@
+apiVersion: cloud.temporal.io/v1alpha1
+kind: ConnectivityRule
+metadata:
+  name: project-ref-and-id
+spec:
+  project:
+    id: project-1
+    ref:
+      name: orders
+  public: {}

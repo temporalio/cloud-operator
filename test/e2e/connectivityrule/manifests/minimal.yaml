@@ -1,0 +1,7 @@
+# The smallest valid ConnectivityRule manifest.
+apiVersion: cloud.temporal.io/v1alpha1
+kind: ConnectivityRule
+metadata:
+  name: minimal
+spec:
+  public: {}
