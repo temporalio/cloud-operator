@@ -1,0 +1,11 @@
+# Adds the spec that adopting fills in from Temporal Cloud.
+apiVersion: cloud.temporal.io/v1alpha1
+kind: ConnectivityRule
+metadata:
+  name: adopt-without-spec
+  annotations:
+    cloud.temporal.io/adoption-policy: adopt
+    cloud.temporal.io/resource-id: rule-1
+spec:
+  public:
+    enableStableIPs: true

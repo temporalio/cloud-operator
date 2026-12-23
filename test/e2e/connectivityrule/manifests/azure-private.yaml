@@ -1,0 +1,8 @@
+apiVersion: cloud.temporal.io/v1alpha1
+kind: ConnectivityRule
+metadata:
+  name: azure-private
+spec:
+  private:
+    region: azure-eastus
+    azurePEResourceID: /subscriptions/sub-1/resourceGroups/group-1/providers/Microsoft.Network/privateEndpoints/pe-1
